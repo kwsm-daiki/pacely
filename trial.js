@@ -47,16 +47,30 @@
   }, 1000);
 
   // 4. 「戻る」
-  var backs = 0, armed = false;
+  // Chrome は、タップなどの操作なしに積んだ履歴を「戻る」で飛ばす。
+  // そこで、タップのたびに履歴を BUFFER 個まで積み足しておく（「戻る」1回で1つ減る）
+  var BUFFER = 10;
+  var backs = 0, armed = false, depth = 0;
+  function backText(s) { $("backOut").textContent = s + "\n残り: " + depth + " 回"; }
+  function topUp() {
+    while (depth < BUFFER) { depth++; history.pushState({ pacely: depth }, ""); }
+  }
   $("startBack").addEventListener("click", function () {
-    if (!armed) { history.pushState({ pacely: 1 }, ""); armed = true; }
-    $("backOut").textContent = "始めました。スマホの「戻る」を押してください";
+    armed = true;
+    topUp();
+    backText("始めました。スマホの「戻る」を続けて何回か押してください");
   });
-  window.addEventListener("popstate", function () {
+  document.addEventListener("click", function (e) {
+    if (armed && e.target.id !== "startBack" && depth < BUFFER) {
+      topUp();
+      backText("画面のタップで積み足しました（" + backs + " 回受け取り済み）");
+    }
+  });
+  window.addEventListener("popstate", function (e) {
     if (!armed) return;
     backs++;
-    history.pushState({ pacely: 1 }, "");
-    $("backOut").textContent = "「戻る」を受け取りました（" + backs + " 回）。本物ではここで一時停止にします";
+    depth = e.state && e.state.pacely ? e.state.pacely : 0;
+    backText("「戻る」を受け取りました（" + backs + " 回）。本物ではここで一時停止にします");
   });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});

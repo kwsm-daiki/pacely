@@ -1,8 +1,8 @@
 // Pacely の Service Worker（試しの版）。キャッシュの名前は必ず "pacely-" で始め、自分のものだけ消す
 "use strict";
-var VERSION = "t1";
+var VERSION = "t3";
 var CACHE = "pacely-" + VERSION;
-var FILES = ["./", "index.html", "trial.js?v=t1", "trial.css?v=t1", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
+var FILES = ["./", "index.html", "trial.js?v=t3", "trial.css?v=t3", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
