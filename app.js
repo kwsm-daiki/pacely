@@ -2,7 +2,7 @@
 "use strict";
 
 (function () {
-  var APP_VERSION = "0.1.0";
+  var APP_VERSION = "0.1.1";
   var C = window.PacelyCalc;
   var KEY_DATA = "pacely:data", KEY_RUN = "pacely:run", KEY_TARGETS = "pacely:targets";
   var TARGETS_VERSION = 1;  // pacely:targets の形の番号
@@ -108,6 +108,10 @@
       state.data = C.emptyData();
     } else {
       state.data = r.data;
+      if (r.dropped) {
+        lsSet(KEY_DATA + ".broken", raw);
+        toast("読めない記録が " + r.dropped + " 件あったので、使いませんでした", null, null, 5000);
+      }
     }
     lastSavedData = JSON.stringify(state.data);
   }
@@ -191,7 +195,11 @@
   }
 
   function fetchTargets() {
-    return fetch("targets.json", { cache: "no-cache" }).then(function (res) {
+    // 手元の試しだけ: ?slowtargets=5000 で、読み終わりを遅らせる（設定で打っている途中に読み終わるときを試す）
+    var wait = DEV && +params.get("slowtargets") > 0 ? +params.get("slowtargets") : 0;
+    return new Promise(function (ok) { setTimeout(ok, wait); }).then(function () {
+      return fetch("targets.json", { cache: "no-cache" });
+    }).then(function (res) {
       if (!res.ok) throw new Error("http " + res.status);
       return res.json();
     }).then(function (t) {
@@ -200,14 +208,16 @@
     });
   }
 
+  // 記録に当てられなかった（保存に失敗した）ときは false
   function useTargets(t, prev) {
     state.targets = t;
     state.targetsError = null;
-    if (state.dataError) return;
+    if (state.dataError) return true;
     var before = JSON.stringify(state.data);
     var notes = C.applyTargets(state.data, t, prev);
-    if (JSON.stringify(state.data) !== before && !saveData()) return;
+    if (JSON.stringify(state.data) !== before && !saveData()) return false;
     state.notices = state.notices.concat(notes);
+    return true;
   }
 
   function selectedVersion() {
@@ -816,7 +826,7 @@
         render();
       } }, t.versions.slice().reverse().map(function (v) {
         var n = state.data.runs.filter(function (r) { return r.ver === v.id; }).length;
-        return el("option", { value: v.id, text: v.id + "（" + (v.added ? v.added.slice(5).replace("-", "/") + " に届いた・" : "") + "記録 " + n + "件）" });
+        return el("option", { value: v.id, text: v.id + "（" + (v.added ? v.added.slice(5).replace("-", "/") + " 作成・" : "") + "記録 " + n + "件）" });
       }));
       sel.value = selectedVersion().id;
       app.appendChild(el("div", { cls: "card" }, [el("h2", { text: "使う版" }), sel]));
@@ -962,6 +972,14 @@
     }
   });
 
+  // 入力の欄に打っている途中なら、欄を離れてから描き直す（打っている数字が消えないように）
+  function renderWhenIdle() {
+    if (state.run) return;
+    var a = document.activeElement;
+    var busy = a && (a.tagName === "INPUT" || a.tagName === "SELECT") && document.getElementById("app").contains(a);
+    if (busy) setTimeout(renderWhenIdle, 500); else render();
+  }
+
   // ---------- 始める ----------
 
   function init() {
@@ -973,7 +991,8 @@
     var cached = loadTargetsCache();
     if (cached) useTargets(cached, cached);
     if (state.run) {
-      if (state.run.startedAt != null && !state.run.result) topUpHistory();
+      // 開き直したときは、ここでは履歴を積まない（さわる前に積んだ履歴は、Chrome が「戻る」で飛ばすことがある）。
+      // タップ・再開・離れていたときの選択など、画面をさわったときに積む
       onShowRun();
     }
     render();
@@ -981,15 +1000,15 @@
 
     fetchTargets().then(function (t) {
       var prev = loadTargetsCache();
-      if (!lsSet(KEY_TARGETS, JSON.stringify({ version: TARGETS_VERSION, targets: t }))) {
+      // 控えは記録に当てられてから保存する（先に保存すると、次に開いたとき「前の目標」が新しいものになってしまう）
+      if (useTargets(t, prev) && !lsSet(KEY_TARGETS, JSON.stringify({ version: TARGETS_VERSION, targets: t }))) {
         toast("目標の控えを保存できませんでした");
       }
-      useTargets(t, prev);
-      if (!state.run) render();
+      renderWhenIdle();
     }).catch(function () {
       if (!state.targets) {
         state.targetsError = "none";
-        if (!state.run) render();
+        renderWhenIdle();
       }
     });
 

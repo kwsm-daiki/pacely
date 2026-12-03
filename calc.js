@@ -11,6 +11,7 @@
   var DOUBLE_TAP_MS = 400;      // これより短い間の2回目のタップは数えない
   var AWAY_MS = 30 * 1000;      // これより長く画面から離れていたら、どうするかを聞く
   var JUMP_MS = 12 * 3600 * 1000; // 画面に出ている間に、時計がこれより大きく進んだら止める
+  var SMALL_BACK_MS = 3000;     // 時計の戻りがこれより小さければ（自動の時刻合わせなど）、止めずにずらすだけ
 
   // ---------- 練習の状態（pacely:run） ----------
 
@@ -259,13 +260,15 @@
     if (run.lastSeen != null) run.lastSeen += delta;
   }
 
-  // 時計が戻ったときの守り: 戻った分だけ時刻の並びをずらし、一時停止にする
+  // 時計が戻ったときの守り: 戻った分だけ時刻の並びをずらす。3秒以上戻ったときは一時停止にして true
+  // （少しの戻りは自動の時刻合わせなので、止めずに続ける）
   function guardBack(run, now) {
     if (run.lastSeen != null && now < run.lastSeen) {
+      var big = run.lastSeen - now >= SMALL_BACK_MS;
       shift(run, now - run.lastSeen);
-      pause(run, now);
+      if (big) pause(run, now);
       run.lastSeen = now;
-      return true;
+      return big;
     }
     return false;
   }
@@ -367,7 +370,7 @@
     if (!Array.isArray(o.marks) || !o.marks.every(isNum)) return null;
     if (o.from + o.marks.length > o.pages.length) return null;
     for (var k = 1; k < o.marks.length; k++) if (o.marks[k] < o.marks[k - 1]) return null;
-    if (!Array.isArray(o.pauses) || !o.pauses.every(function (p) { return p && isNum(p.s) && isNum(p.e) && p.e >= p.s; })) return null;
+    if (!Array.isArray(o.pauses) || !o.pauses.every(function (p) { return p && isNum(p.s) && isNum(p.e); })) return null;
     var away = o.away == null ? null : o.away;
     if (away && !(isNum(away.s) && isNum(away.e))) return null;
     if (away && o.pausedAt == null) return null;
@@ -375,7 +378,8 @@
     var run = newRun(o.ver, o.rev, o.pages, o.from);
     run.startedAt = o.startedAt;
     run.marks = o.marks.slice();
-    run.pauses = o.pauses.map(function (p) { return { s: p.s, e: p.e }; });
+    // 終わりが始めより前の止めていた時間は、長さ 0 にする（練習ごと捨てない）
+    run.pauses = o.pauses.map(function (p) { return { s: p.s, e: Math.max(p.s, p.e) }; });
     run.pausedAt = o.pausedAt;
     run.away = away ? { s: away.s, e: away.e } : null;
     run.lastSeen = o.lastSeen == null ? o.startedAt : o.lastSeen;
@@ -412,8 +416,33 @@
     if (isNum(o.version) && o.version > DATA_VERSION) return { error: "newer" };
     if (o.version !== 1 || !Array.isArray(o.runs)) return { error: "broken" };
     var d = emptyData();
-    for (var k in d) if (k in o) d[k] = o[k];
-    return { data: d };
+    // 記録のほかの値は、形が違えば初めの値にする
+    if (typeof o.selected === "string") d.selected = o.selected;
+    if (isObj(o.known)) for (var id in o.known) if (isNum(o.known[id])) d.known[id] = o.known[id];
+    if (isObj(o.edits)) for (var vid in o.edits) {
+      var e = o.edits[vid], ok = {};
+      if (!isObj(e)) continue;
+      for (var i in e) if (/^\d+$/.test(i) && isNum(e[i]) && e[i] >= 0) ok[i] = e[i];
+      if (Object.keys(ok).length) d.edits[vid] = ok;
+    }
+    if (typeof o.wakeLock === "boolean") d.wakeLock = o.wakeLock;
+    if (typeof o.lastExport === "string") d.lastExport = o.lastExport;
+    // 形の違う記録は除き、その数を返す（画面の側で元の文字列の控えを残して知らせる）
+    d.runs = o.runs.filter(validRecord);
+    var dropped = o.runs.length - d.runs.length;
+    return dropped ? { data: d, dropped: dropped } : { data: d };
+  }
+
+  function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+
+  // runs[] の1つ（buildResult の形に id を足したもの）として使えるか
+  function validRecord(r) {
+    if (!isObj(r) || typeof r.id !== "string" || typeof r.ver !== "string" || typeof r.at !== "string") return false;
+    if (!isNum(r.rev) || !isNum(r.from) || !isNum(r.to) || !isNum(r.total) || !isNum(r.targetTotal)) return false;
+    if (r.kind !== "full" && r.kind !== "part") return false;
+    return Array.isArray(r.pages) && r.pages.length > 0 && r.pages.every(function (p) {
+      return isObj(p) && isNum(p.i) && p.i >= 0 && isNum(p.sec) && isNum(p.target);
+    });
   }
 
   // ---------- 目標 ----------
@@ -510,7 +539,7 @@
   }
 
   root.PacelyCalc = {
-    sumSec: sumSec, validTargets: validTargets, findVersion: findVersion, applyTargets: applyTargets,
+    sumSec: sumSec, validTargets: validTargets, validRecord: validRecord, findVersion: findVersion, applyTargets: applyTargets,
     exportName: exportName, buildExport: buildExport,
     RUN_VERSION: RUN_VERSION, DATA_VERSION: DATA_VERSION,
     GREEN_LIMIT: GREEN_LIMIT, DOUBLE_TAP_MS: DOUBLE_TAP_MS, AWAY_MS: AWAY_MS, JUMP_MS: JUMP_MS,

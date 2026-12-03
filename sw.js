@@ -1,7 +1,7 @@
 // Pacely の Service Worker。キャッシュの名前は必ず "pacely-" で始め、古いものは自分のものだけ消す
 // 中身を変えたら VERSION を上げ、index.html の ?v= と app.js の APP_VERSION もそろえる
 "use strict";
-var VERSION = "0.1.0";
+var VERSION = "0.1.1";
 var CACHE = "pacely-" + VERSION;
 var FILES = [
   "./",
