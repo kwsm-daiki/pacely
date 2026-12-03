@@ -4,45 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-title" content="Pacely">
 <title>Pacely</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="trial.css?v=t3">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=0.1.0">
 </head>
 <body>
-<main>
-  <h1>Pacely（試し）</h1>
-  <p class="note">本物を作る前に、スマホで4つを確かめるページです。</p>
-  <p id="mode" class="note"></p>
-
-  <section>
-    <h2>1. 書き出し</h2>
-    <p class="note">押すと「ダウンロード」に試しのファイルが入ります。名前と拡張子がそのままか見てください。</p>
-    <button id="export" type="button">試しのファイルを書き出す</button>
-    <p id="exportOut" class="out"></p>
-  </section>
-
-  <section>
-    <h2>2. Syncthing</h2>
-    <p class="note">1 で書き出したファイルを、あとで PC に届けられるかを確かめます（設定は Claude が案内します）。</p>
-  </section>
-
-  <section>
-    <h2>3. 画面が消えないか</h2>
-    <p class="note">押してから画面を触らずに待ち、いつもの時間を過ぎても画面が消えないかを見てください。</p>
-    <button id="wake" type="button">画面を消さないようにする</button>
-    <p id="wakeOut" class="out"></p>
-    <p id="clock" class="big"></p>
-  </section>
-
-  <section>
-    <h2>4. 「戻る」で閉じないか</h2>
-    <p class="note">「始める」を押してから、スマホの「戻る」を続けてすばやく何回か押してください。アプリが閉じずに回数が増えれば成功です（10回まで）。</p>
-    <button id="startBack" type="button">始める</button>
-    <p id="backOut" class="out"></p>
-  </section>
-</main>
-<script src="trial.js?v=t3"></script>
+<div id="app"></div>
+<nav id="tabs" class="tabs"></nav>
+<div id="toast" class="toast" hidden></div>
+<script src="calc.js?v=0.1.0"></script>
+<script src="app.js?v=0.1.0"></script>
 </body>
 </html>
